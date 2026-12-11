@@ -31,6 +31,12 @@ Choose the named extension ZIP under **Assets**. Do not choose GitHub's **Source
 
 These steps are for desktop Chrome on Windows. You do not need VS Code, Git, a command prompt, or coding knowledge. Only install extensions from sources you trust. Developer mode is Chrome's manual installation method; it does not mean Chrome reviewed the extension.
 
+## Video Tutorial
+
+Watch the video tutorial for a step-by-step guide to installing and using the extension.
+
+[![Watch the installation and usage tutorial on YouTube](https://i.ytimg.com/vi/c3e2ZXySF-k/hqdefault.jpg)](https://www.youtube.com/watch?v=c3e2ZXySF-k)
+
 ## Use the extension
 
 1. Make sure the popup says **Automation Enabled**.
