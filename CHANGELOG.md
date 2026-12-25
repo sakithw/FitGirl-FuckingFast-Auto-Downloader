@@ -1,6 +1,6 @@
 ﻿# Changelog
 
-## 1.1.0 — release candidate (unreleased)
+## 1.1.0 — 2026-12-26
 
 ### Added
 
