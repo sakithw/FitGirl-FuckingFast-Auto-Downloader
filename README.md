@@ -15,6 +15,7 @@ Watch the video for a step-by-step installation and usage guide.
 - Makes at most one automatic click per page load.
 - Shows download status when Chrome provides enough information.
 - Lets you turn automation on or off from a simple popup.
+- The development build can close a file tab after Chrome confirms its download. The published v1.0.0 ZIP has download automation only.
 
 ## Installation Guide
 
@@ -34,11 +35,15 @@ Use Google Chrome on a computer. These ZIP extraction steps are for Windows.
 
 1. Open a file page on `https://fuckingfast.co`.
 2. Make sure the extension is enabled in `chrome://extensions`.
-3. Click Chrome’s **Extensions** puzzle-piece icon, open **FitGirl-FuckingFast Auto Downloader**, and select **Enable Auto Download**. If the page was already open, refresh it after turning automation on.
+3. Click Chrome’s **Extensions** puzzle-piece icon and open **FitGirl-FuckingFast Auto Downloader**. In v1.0.0, select **Enable Auto Download**. If you just turned it on, refresh the file page.
 4. The extension looks for a supported **DOWNLOAD** button and clicks it once if it finds one.
 5. Open **Downloads** from Chrome’s menu or visit `chrome://downloads` to check whether the download started.
 
 Open each file link yourself in a separate tab. The tabs work independently.
+
+**Development build for v1.1.0** — Auto Download and Auto Close Tabs both start **on**. The default close delay is **2 seconds**. Saved choices are respected on upgrades. Use the popup to turn either switch off or pick 1, 2, 3 or 5 seconds for future confirmations. Turning either switch off cancels pending closes.
+
+Tabs stay open if Chrome omits the file-page referrer, ownership is unclear, the page changes, or the download needs attention. Check Chrome’s Downloads before trying again. Pinned tabs and the last tab in a window stay open.
 
 ## Important Notes
 

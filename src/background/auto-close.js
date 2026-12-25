@@ -6,6 +6,7 @@ function createAutoClose({ tabs, lookupDownload, getSettings, now = Date.now }) 
   // Concurrent queries can see the same window snapshot. Reserve each target
   // synchronously so two removals cannot count one another as a surviving tab.
   const removing = new Set();
+  const snapshots = new Set();
   const unsafe = (item) => item.paused === true || Boolean(item.error) ||
     (item.danger !== undefined && item.danger !== "safe") ||
     (item.state !== undefined && !["in_progress", "complete"].includes(item.state));
@@ -42,13 +43,19 @@ function createAutoClose({ tabs, lookupDownload, getSettings, now = Date.now }) 
     }
     const response = await tabs.sendMessage(tabId, { type: "CHECK_CLOSE", clickedAt }, { documentId });
     if (response?.eligible !== true || !(await enabled())) return false;
+    // A slow query may return a snapshot taken before another removal finished.
     const reserved = new Set(removing);
-    const peers = await tabs.query({ windowId: tab.windowId });
+    snapshots.add(reserved);
+    let peers;
+    try {
+      peers = await tabs.query({ windowId: tab.windowId });
+    } finally { snapshots.delete(reserved); }
     const target = peers.find((peer) => peer.id === tabId);
     if (target?.pinned !== false || target.status !== "complete" || target.discarded || target.pendingUrl ||
         !peers.some((peer) => Number.isInteger(peer.id) && peer.id !== tabId && peer.windowId === tab.windowId &&
           !reserved.has(peer.id) && !removing.has(peer.id)) ||
         peers.some((peer) => peer.openerTabId === tabId) || !current() || !timely()) return false;
+    for (const snapshot of snapshots) snapshot.add(tabId);
     removing.add(tabId);
     try {
       await tabs.remove(tabId);

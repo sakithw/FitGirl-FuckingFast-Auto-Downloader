@@ -1,6 +1,6 @@
 "use strict";
 
-// A single verified-control click is allowed only after the user enables it.
+// Each document can authorize a close only after its own verified click.
 const host = globalThis.FFAD.fuckingFast;
 if (host.isSupportedUrl(location.href)) {
   console.info("[FFAD] Supported host detected.");
@@ -10,7 +10,20 @@ if (host.isSupportedUrl(location.href)) {
   let recheckLogged = false;
   let attemptStarted = false;
   let previousFilenameEvidence = null;
-  const enabledAtLoad = chrome.storage.local.get({ autoEnabled: false })
+  const initialUrl = location.href;
+  let automaticClick = null;
+  let intervened = false;
+  const markIntervention = () => { intervened = true; };
+  for (const event of ["pagehide", "hashchange", "popstate"]) {
+    addEventListener(event, markIntervention, { once: true });
+  }
+  for (const event of ["click", "auxclick", "submit"]) {
+    addEventListener(event, (action) => {
+      if (action.isTrusted) markIntervention();
+    }, true);
+  }
+  const settings = () => globalThis.FFAD.readSettings(chrome.storage.local);
+  const enabledAtLoad = settings()
     .then((settings) => settings.autoEnabled === true)
     .catch(() => false);
   const send = (type, extra = {}) => chrome.runtime.sendMessage({ type, ...extra }).catch(() => null);
@@ -21,11 +34,19 @@ if (host.isSupportedUrl(location.href)) {
       return { status: "error", count: 0, invalidCount: 0, reason: "dom-detection-failed", element: null };
     }
   };
+  chrome.runtime.onMessage.addListener((message, sender, respond) => {
+    if (message?.type !== "CHECK_CLOSE" || sender.id !== chrome.runtime.id) return;
+    respond({ eligible: !intervened && automaticClick !== null && automaticClick === message.clickedAt &&
+      location.href === initialUrl && detect().status === "candidate" });
+  });
   const engine = globalThis.FFAD.createAutoClickEngine({
     detect,
     claim: () => send("CLAIM_ATTEMPT"),
-    report: (result, clickedAt) => send("ATTEMPT_RESULT", { result, clickedAt }),
-    isEnabled: async () => (await chrome.storage.local.get({ autoEnabled: false })).autoEnabled === true,
+    report: (result, clickedAt) => {
+      if (result === "clicked") automaticClick = clickedAt;
+      return send("ATTEMPT_RESULT", { result, clickedAt });
+    },
+    isEnabled: async () => (await settings()).autoEnabled && !intervened && location.href === initialUrl,
     onEvent: (code) => console.info(`[FFAD] ${code}; page t+${elapsed()}ms.`)
   });
 

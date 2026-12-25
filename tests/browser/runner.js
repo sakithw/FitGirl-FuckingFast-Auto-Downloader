@@ -45,9 +45,9 @@ async function popupRoot() {
   return root;
 }
 
-async function popupHarness(initial = false) {
+async function popupHarness(initial) {
   const root = await popupRoot();
-  const storage = { autoEnabled: initial, listener: null };
+  const storage = initial === undefined ? {} : { autoEnabled: initial };
   const api = {
     tabs: { query: async () => [{ id: 1 }] },
     runtime: { getManifest: () => ({ version: "0.1.0" }), sendMessage: async () => ({
@@ -56,8 +56,8 @@ async function popupHarness(initial = false) {
     }) },
     storage: {
       local: {
-        get: async () => ({ autoEnabled: storage.autoEnabled }),
-        set: async (value) => { storage.autoEnabled = value.autoEnabled; }
+        get: async (defaults) => ({ ...defaults, ...storage }),
+        set: async (value) => { Object.assign(storage, value); }
       },
       onChanged: { addListener: (listener) => { storage.listener = listener; } }
     }
@@ -179,7 +179,7 @@ await test("known unrelated tabs hide the page row without waiting for a worker"
   const controller = createPopupController(h.api, h.root);
   await controller.refresh();
   assert(h.root.querySelector("#page-status").hidden, "Unrelated tab produced an unresolved page row");
-  assert(h.root.querySelector("#automation-title").textContent === "Automation Paused", "Default OFF state was lost");
+  assert(h.root.querySelector("#automation-title").textContent === "Automation Paused", "Saved OFF state was lost");
   assert(h.root.querySelector("#page-instruction").textContent === "Open a file link to begin",
     "Unrelated page has no helpful footer");
 });
@@ -505,6 +505,78 @@ await test("a timed-out tab does not block a later independent claim", async () 
   await h.controller.tick();
   await h.report(2);
   assert((await h.claim(2)).allowed, "Timed-out Tab A blocked Tab B");
+});
+
+await test("fresh popup defaults both accessible switches on and uses two seconds", async () => {
+  const h = await popupHarness();
+  await createPopupController(h.api, h.root).refresh();
+  const switches = h.root.querySelectorAll('button[role="switch"][aria-checked="true"]');
+  const delay = h.root.querySelector("#close-delay");
+  assert(switches.length === 2 && [...switches].every((button) => !button.disabled), "Default switch not ON");
+  assert(!delay.disabled && delay.value === "2" && [...delay.options].map((o) => o.value).join() === "1,2,3,5",
+    "Unexpected delay choices or default");
+  assert(h.root.querySelector("#automation-description").textContent.includes("default"), "Missing default notice");
+});
+
+await test("upgrade preserves a saved Auto Download OFF and supplies missing close defaults", async () => {
+  const h = await popupHarness(false);
+  await createPopupController(h.api, h.root).refresh();
+  assert(h.root.querySelector("#auto-close").getAttribute("aria-checked") === "true", "Missing upgrade default");
+  assert(h.root.querySelector("#close-delay").disabled && h.storage.autoEnabled === false, "Lost saved OFF");
+  assert(h.root.querySelector("#close-help").textContent.includes("Auto Download"), "Missing dependency guidance");
+});
+
+await test("both OFF preferences and a custom delay survive reopening without resetting sibling keys", async () => {
+  const h = await popupHarness();
+  await createPopupController(h.api, h.root).refresh();
+  const delay = h.root.querySelector("#close-delay");
+  delay.value = "5";
+  delay.dispatchEvent(new Event("change"));
+  await waitFor(() => !delay.disabled);
+  h.root.querySelector("#auto-close").click();
+  await waitFor(() => !h.root.querySelector("#auto-close").disabled);
+  assert(delay.disabled && h.storage.autoCloseTabs === false, "Inactive delay remained usable");
+  h.root.querySelector("#automation-action").click();
+  await waitFor(() => !h.root.querySelector("#automation-action").disabled);
+  const reopened = await popupRoot();
+  await createPopupController(h.api, reopened).refresh();
+  assert(reopened.querySelectorAll('[role="switch"][aria-checked="false"]').length === 2, "OFF was reset");
+  assert(reopened.querySelector("#close-delay").value === "5", "Delay was reset");
+  reopened.querySelector("#automation-action").click();
+  await waitFor(() => !reopened.querySelector("#automation-action").disabled);
+  assert(h.storage.autoEnabled && h.storage.autoCloseTabs === false, "Enabling downloads changed Auto Close");
+});
+
+await test("invalid preferences fail closed and invalid delay falls back to two", async () => {
+  for (const value of [-1, 0, 4, 1000, "3", null, {}]) {
+    const settings = await globalThis.FFAD.readSettings({ get: async () => ({
+      autoEnabled: "true", autoCloseTabs: 1, autoCloseDelaySeconds: value
+    }) });
+    assert(!settings.autoEnabled && !settings.autoCloseTabs && settings.autoCloseDelaySeconds === 2,
+      "Invalid values were accepted");
+  }
+});
+
+await test("external setting changes refresh the controls immediately", async () => {
+  const h = await popupHarness();
+  await createPopupController(h.api, h.root).refresh();
+  h.storage.autoCloseTabs = false;
+  h.storage.listener({ autoCloseTabs: { newValue: false } }, "local");
+  await waitFor(() => h.root.querySelector("#close-delay").disabled);
+  assert(h.root.querySelector("#auto-close").getAttribute("aria-checked") === "false", "Stale close setting");
+});
+
+await test("popup countdown requires a confirmed download and clears on cancellation", async () => {
+  const h = await popupHarness();
+  const popup = createPopupController(h.api, h.root);
+  const state = { enabled: true, detection: "candidate", closeDueAt: Date.now() + 2000 };
+  const activity = h.root.querySelector("#activity-state");
+  popup.render({ ...state, download: "waiting" });
+  assert(!activity.textContent.includes("Closing"), "Waiting implied success");
+  popup.render({ ...state, download: "started" });
+  assert(activity.textContent.includes("Closing tab in 2 seconds"), "Incorrect countdown");
+  popup.render({ enabled: true, detection: "candidate", download: "started", closeCancelled: true });
+  assert(activity.textContent.includes("Automatic closing cancelled"), "Missing cancellation");
 });
 
 await runDetectionTests({ test, assert, fixture });

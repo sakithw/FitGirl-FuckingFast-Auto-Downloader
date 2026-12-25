@@ -24,7 +24,7 @@
   "content_scripts": [
     {
       "matches": ["https://fuckingfast.co/*"],
-      "js": ["src/hosts/fuckingfast.js", "src/content/observer.js", "src/content/auto-click.js", "src/content/index.js"],
+      "js": ["src/settings.js", "src/hosts/fuckingfast.js", "src/content/observer.js", "src/content/auto-click.js", "src/content/index.js"],
       "run_at": "document_idle"
     }
   ]

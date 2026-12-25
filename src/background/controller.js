@@ -182,12 +182,14 @@ function createDownloadController({ storage, getEnabled, now = Date.now, fingerp
     record.attemptedAt = now();
     record.fingerprint = await fingerprint(page.fingerprintInput);
     record.windowId = sender.tab.windowId;
-    record.closeEligible = Boolean(autoClose && sender.documentId && Number.isInteger(record.windowId) &&
+    record.closeEligible = Boolean(autoClose && !record.sourcePage && sender.documentId && Number.isInteger(record.windowId) &&
       sender.tab.pinned === false && await autoClose.enabled());
     // Two overlapping attempts for the same path cannot be distinguished by referrer.
     if (autoClose) {
       for (const [key, other] of entries(await storage.get(null))) {
-        if (other.fingerprint !== record.fingerprint || now() - other.attemptedAt >= FFAD_TIMEOUT_MS) continue;
+        if (other.fingerprint !== record.fingerprint ||
+            (!other.closeDueAt && now() - other.attemptedAt >= FFAD_TIMEOUT_MS)) continue;
+        invalidate(undefined, other.downloadId);
         cancelClose(record);
         cancelClose(other);
         await storage.set({ [key]: other });
@@ -383,6 +385,15 @@ function createDownloadController({ storage, getEnabled, now = Date.now, fingerp
     await updateAlarm();
   }
 
+  async function protectSource(tabId) {
+    const record = await getRecord(tabId);
+    if (!record) return;
+    record.sourcePage = true;
+    cancelClose(record);
+    await putRecord(tabId, record);
+    await updateAlarm();
+  }
+
   async function enabledChanged(enabled) {
     if (!enabled) {
       for (const [key, record] of entries(await storage.get(null))) {
@@ -426,6 +437,10 @@ function createDownloadController({ storage, getEnabled, now = Date.now, fingerp
     tabRemoved(tabId) {
       invalidate(tabId);
       return locked(() => tabRemoved(tabId));
+    },
+    protectSource(tabId) {
+      invalidate(tabId);
+      return locked(() => protectSource(tabId));
     },
     enabledChanged(enabled) {
       if (!enabled) invalidate();

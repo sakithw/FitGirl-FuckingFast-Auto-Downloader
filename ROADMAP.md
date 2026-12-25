@@ -25,7 +25,7 @@
 ## Phase 3 — Auto-clicking
 
 - [x] Accept verified file-page URLs with or without a filename fragment and with optional query parameters.
-- [x] Add an OFF-by-default toggle and a single guarded click on one verified control.
+- [x] Add a saved toggle and a single guarded click on one verified control.
 - [x] Use bounded dynamic detection, an atomic worker claim, duplicate prevention, and manual fallback. No automatic second click or retry.
 - [x] Observe matching `chrome.downloads` events and display detection, attempt, download, and error states in the popup.
 - [x] Cover the MVP with mock browser tests; no real files are downloaded by the suite.
@@ -49,7 +49,7 @@
 
 - [x] Replace the checkbox with the Minimal One-Click dark popup and semantic Enable/Disable button.
 - [x] Show automation readiness separately from page detection, click activity, download observation, and manual fallback.
-- [x] Preserve the existing `autoEnabled` storage key and OFF-by-default behavior.
+- [x] Preserve the existing `autoEnabled` storage key and saved preferences.
 - [x] Add mock popup tests for loading, enable/disable persistence, reopening-compatible state, unsupported pages, and unconfirmed downloads.
 - [x] Phase 5.2: compact the popup to 340px with a 40px icon, one status card, one button, and a supported-site row; hide idle activity and redundant rows.
 - [x] Export transparent RGBA Circle Arrow icons at 16/32/48/128/512px and preview them on white, dark, and checkerboard backgrounds.
@@ -64,3 +64,9 @@
 
 - Test against fixtures and inspected live pages, including countdowns, dynamic buttons, ads, duplicate events, errors, and disabled state.
 - Review permissions, privacy behavior, and Chrome extension loading before packaging.
+
+## v1.1.0 development
+
+- [x] Round 01 — default both switches to ON, preserve explicit OFF choices, and default to a 2 second close delay.
+- [x] Guard each close with document, download, safety, window and preference checks. Verify with local fixtures.
+- [ ] Round 02 — test unpacked Chrome and Brave, including actual referrer availability, concurrent tabs, worker restarts, warnings and cancellation. Review release readiness before updating the version, changelog, release notes and package.

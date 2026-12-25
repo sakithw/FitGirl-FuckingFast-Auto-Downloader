@@ -1,6 +1,67 @@
 export async function runCloseTests({ test, assert, fixture }) {
   const { createDownloadController, createAutoClose, readSettings } = globalThis.FFAD;
 
+  test("fresh installation runs the content and worker entry points and verifies the original document", async () => {
+    // Execute the production scripts in an isolated local frame with fake Chrome events.
+    const frame = document.createElement("iframe");
+    document.body.append(frame);
+    const win = frame.contentWindow;
+    const root = await fixture("observed-valid");
+    win.document.body.append(root);
+    const page = "https://fuckingfast.co/abc123";
+    const data = {};
+    const sender = { tab: { id: 1, windowId: 7, pinned: false }, frameId: 0,
+      documentId: "original", url: page };
+    const event = () => ({ addListener(fn) { this.handler = fn; } });
+    const workerMessages = event();
+    const contentMessages = event();
+    const worker = {
+      runtime: { id: "fixture", onMessage: workerMessages },
+      alarms: { create: async () => {}, clear: async () => {}, onAlarm: event() },
+      storage: { local: { get: async (defaults) => defaults }, onChanged: event(), session: {
+        get: async (key) => structuredClone(key === null ? data : { [key]: data[key] }),
+        set: async (values) => Object.assign(data, structuredClone(values)),
+        remove: async (key) => { delete data[key]; }
+      } },
+      downloads: { onCreated: event(), onChanged: event(), onErased: event() },
+      tabs: { onUpdated: event(), onRemoved: event(), onCreated: event() }
+    };
+    const content = { storage: worker.storage, runtime: { id: "fixture", onMessage: contentMessages,
+      sendMessage: (message) => new Promise((resolve) => workerMessages.handler(message, sender, resolve)) } };
+    try {
+      const manifest = await (await fetch("../../manifest.json")).json();
+      const source = async (path) => {
+        const response = await fetch("../../" + path);
+        assert(response.ok, "Missing runtime script");
+        return response.text();
+      };
+      const scripts = await Promise.all(manifest.content_scripts[0].js.map(source));
+      const serviceWorker = await source(manifest.background.service_worker);
+      const imports = [...serviceWorker.matchAll(/"([^"]+\.js)"/g)].map((match) => match[1]);
+      const libraries = await Promise.all(imports.map((path) => source("src/background/" + path)));
+      const runWorker = win.Function("chrome", "importScripts", libraries.join("\n") + "\n" + serviceWorker);
+      runWorker(worker, () => {});
+      let clicks = 0;
+      root.querySelector("[hx-post]").addEventListener("click", () => { clicks++; });
+      const runContent = win.Function("chrome", "location", scripts.join("\n"));
+      runContent(content, { href: page });
+      for (let i = 0; i < 60 && data["ffad:tab:1"]?.attempt !== "clicked"; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      }
+      const record = data["ffad:tab:1"];
+      assert(clicks === 1 && record?.closeEligible && record.attempt === "clicked", "Default workflow failed");
+      const check = () => {
+        let result;
+        contentMessages.handler({ type: "CHECK_CLOSE", clickedAt: record.clickedAt }, { id: "fixture" },
+          (reply) => { result = reply.eligible; });
+        return result;
+      };
+      assert(check(), "Eligible document rejected");
+      win.dispatchEvent(new win.Event("pagehide"));
+      assert(!check(), "Old document still approved closure");
+    } finally { frame.remove(); }
+  });
+
   function harness() {
     let time = Date.parse("2026-01-01T00:00:00Z");
     const now = () => time;
@@ -209,5 +270,83 @@ export async function runCloseTests({ test, assert, fixture }) {
       assert(globalThis.FFAD.fuckingFast.detectDownloadControl(root, "https://fuckingfast.co/abc123").reason ===
         "needs-attention", "Challenge was ignored");
     } finally { root.remove(); }
+  });
+
+  test("duplicate download event and duplicate deadline cannot close twice", async () => {
+    const h = harness();
+    await h.begin(); await h.created();
+    assert(!(await h.created()), "Duplicate download ID was accepted");
+    await Promise.all([h.advance(), h.controller.tick(), h.controller.recover()]);
+    assert(h.removed.join() === "1", "Duplicate removal");
+  });
+
+  test("an explicit unrelated referrer cannot authorize closing", async () => {
+    const h = harness();
+    await h.begin(); await h.created(1, { referrer: "https://example.invalid/part-1" });
+    await h.advance(16000);
+    assert(!h.removed.length && h.session["ffad:tab:1"].download === "unconfirmed", "Foreign source accepted");
+  });
+
+  test("turning off while document check is in flight vetoes removal", async () => {
+    const h = harness();
+    await h.begin(); await h.created();
+    h.tabs.sendMessage = async () => {
+      await h.controller.enabledChanged(false);
+      return { eligible: true };
+    };
+    await h.advance();
+    assert(!h.removed.length, "Late settings cancellation was ignored");
+  });
+
+  test("new delay applies to subsequent confirmations", async () => {
+    const h = harness();
+    await h.begin(); await h.created();
+    h.saved.autoCloseDelaySeconds = 1;
+    await h.begin(2); await h.created(2);
+    await h.advance(1000);
+    assert(h.removed.join() === "2", "New delay not applied independently");
+    await h.advance(1000);
+    assert(h.removed.join() === "2,1", "Existing deadline changed unexpectedly");
+  });
+
+  test("restarting during the delay revalidates the download", async () => {
+    const h = harness();
+    await h.begin(); await h.created(); await h.advance(500); await h.restart();
+    h.items.delete(101);
+    await h.advance(1500);
+    assert(!h.removed.length && h.session["ffad:tab:1"].closeCancelled, "Missing download closed on restart");
+  });
+
+  test("a pre-click referrer cannot close a tab", async () => {
+    const h = harness();
+    await h.begin(1, { early: true }); await h.created(); await h.advance(50); await h.clicked(1);
+    await h.advance();
+    assert(!h.removed.length && h.session["ffad:tab:1"].download === "waiting", "Pre-click match");
+  });
+
+  test("a source page stays protected after its child closes", async () => {
+    const h = harness();
+    await h.begin(); await h.created();
+    await h.controller.protectSource(1);
+    await h.controller.tabRemoved(2);
+    await h.advance();
+    assert(!h.removed.length, "Source tab lost protection");
+  });
+
+  test("a stale window response cannot count a peer already removed by another close", async () => {
+    const h = harness();
+    h.open.delete(0);
+    await h.begin(); await h.begin(2); await h.created(); await h.created(2);
+    let firstQuery = true;
+    h.tabs.query = async () => {
+      const peers = [...h.open.values()];
+      if (firstQuery) {
+        firstQuery = false;
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      return peers;
+    };
+    await h.advance();
+    assert(h.open.size === 1 && h.removed.length === 1, "Stale snapshot closed the last tab");
   });
 }

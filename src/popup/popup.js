@@ -3,6 +3,12 @@
 function createPopupController(api, root, { requestTimeoutMs = 2000 } = {}) {
   const get = (id) => root.getElementById ? root.getElementById(id) : root.querySelector(`#${id}`);
   const action = get("automation-action");
+  const close = get("auto-close");
+  const delay = get("close-delay");
+  const closeHelp = get("close-help");
+  const delayHelp = get("delay-help");
+  const savedCloseHelp = closeHelp.textContent;
+  const savedDelayHelp = delayHelp.textContent;
   const label = get("action-label");
   const card = get("automation-card");
   const title = get("automation-title");
@@ -17,6 +23,8 @@ function createPopupController(api, root, { requestTimeoutMs = 2000 } = {}) {
   let refreshId = 0;
   let saving = false;
   let settingKnown = false;
+  let preferences;
+  let countdown;
   const detections = new Set(["unknown", "candidate", "missing", "invalid", "ambiguous",
     "error", "unsupported-page", "unsupported-host"]);
   get("version").textContent = `v${api.runtime.getManifest().version}`;
@@ -52,13 +60,21 @@ function createPopupController(api, root, { requestTimeoutMs = 2000 } = {}) {
     card.classList.remove("is-loading", "is-enabled", "is-disabled");
     card.classList.add(enabled ? "is-enabled" : "is-disabled");
     title.textContent = settingKnown ? enabled ? "Automation Enabled" : "Automation Paused" : "Setting unavailable";
-    description.textContent = settingKnown ? enabled ? "Ready for supported links" :
-      "Enable to automate downloads" : "Reload the extension to try again.";
+    description.textContent = settingKnown ? "Both on by default · 2-second default delay" :
+      "Reload the extension to try again.";
     check.toggleAttribute("hidden", !settingKnown || !enabled);
     pause.toggleAttribute("hidden", settingKnown && enabled);
     label.textContent = enabled ? "Disable Auto Download" : "Enable Auto Download";
     action.classList.toggle("is-enabled", enabled);
-    action.disabled = saving || !settingKnown;
+    action.setAttribute("aria-checked", String(enabled));
+    const autoClose = settingKnown && (preferences?.autoCloseTabs ?? true);
+    close.setAttribute("aria-checked", String(autoClose));
+    delay.value = String(preferences?.autoCloseDelaySeconds ?? 2);
+    action.disabled = close.disabled = saving || !settingKnown;
+    delay.disabled = saving || !enabled || !autoClose;
+    closeHelp.textContent = enabled ? savedCloseHelp : "Turn on Auto Download to close tabs automatically.";
+    delayHelp.textContent = !enabled ? "Requires Auto Download." :
+      autoClose ? savedDelayHelp : "Turn on Auto Close Tabs to choose a delay.";
 
     const nonFile = ["restricted", "unrelated"].includes(state.pageContext) ||
       ["unsupported-page", "unsupported-host"].includes(state.detection);
@@ -76,6 +92,17 @@ function createPopupController(api, root, { requestTimeoutMs = 2000 } = {}) {
       interrupted: "Download interrupted", unconfirmed: "Download not confirmed", waiting: "Waiting for download confirmation" };
     const attempts = { claimed: "Automatic click pending", clicked: "Automatic click attempted", failed: "Manual action required" };
     activity.textContent = downloads[state.download] || attempts[state.attempt] || "";
+    clearTimeout(countdown);
+    if (state.closeCancelled) activity.textContent += " · Automatic closing cancelled";
+    if (enabled && autoClose && state.closeDueAt && ["started", "complete"].includes(state.download)) {
+      const update = () => {
+        const remaining = Math.ceil((state.closeDueAt - Date.now()) / 1000);
+        activity.textContent = remaining > 0 ?
+          `Closing tab in ${remaining} second${remaining === 1 ? "" : "s"}` : downloads[state.download];
+        if (remaining > 0) countdown = setTimeout(update, 250);
+      };
+      update();
+    }
     activity.hidden = !activity.textContent;
     fallback.hidden = !state.fallback;
     showError(state.error);
@@ -84,12 +111,13 @@ function createPopupController(api, root, { requestTimeoutMs = 2000 } = {}) {
   async function refresh() {
     const id = ++refreshId;
     const [saved, tabs] = await Promise.allSettled([
-      bounded(() => api.storage.local.get({ autoEnabled: false })),
+      bounded(() => globalThis.FFAD.readSettings(api.storage.local)),
       bounded(() => api.tabs.query({ active: true, currentWindow: true }))
     ]);
     if (id !== refreshId) return;
     const settingAvailable = saved.status === "fulfilled" && saved.value && typeof saved.value === "object";
-    const enabled = settingAvailable ? saved.value.autoEnabled === true : undefined;
+    preferences = settingAvailable ? saved.value : undefined;
+    const enabled = preferences?.autoEnabled;
     // Resolve the setting before asking the worker so an unanswered page check
     // cannot keep the primary control stuck in its loading state.
     render({ enabled, detection: "unknown" });
@@ -112,22 +140,31 @@ function createPopupController(api, root, { requestTimeoutMs = 2000 } = {}) {
     if (!settingAvailable) showError("Could not read Auto Download setting. Reload the extension.");
   }
 
-  async function changeSetting() {
+  async function changeSetting(key, value) {
     if (saving || !settingKnown) return;
     saving = true;
-    action.disabled = true;
+    action.disabled = close.disabled = delay.disabled = true;
     showError("");
     try {
-      const current = (await bounded(() => api.storage.local.get({ autoEnabled: false }))).autoEnabled === true;
-      await bounded(() => api.storage.local.set({ autoEnabled: !current }));
+      await bounded(() => api.storage.local.set({ [key]: value }));
+    } catch {
+      saving = false;
       await refresh();
-    } catch { showError("Could not save Auto Download preference."); }
-    finally { saving = false; action.disabled = !settingKnown; }
+      showError("Could not save your preference.");
+      return;
+    }
+    saving = false;
+    await refresh();
   }
 
-  action.addEventListener("click", changeSetting);
+  action.addEventListener("click", () => changeSetting("autoEnabled", action.getAttribute("aria-checked") !== "true"));
+  close.addEventListener("click", () => changeSetting("autoCloseTabs", close.getAttribute("aria-checked") !== "true"));
+  delay.addEventListener("change", () => {
+    if (!delay.disabled && delay.selectedIndex >= 0) changeSetting("autoCloseDelaySeconds", Number(delay.value));
+  });
   api.storage.onChanged.addListener((changes, area) => {
-    if (area === "session" || (area === "local" && changes.autoEnabled)) refresh();
+    if (area === "session" || (area === "local" &&
+        (changes.autoEnabled || changes.autoCloseTabs || changes.autoCloseDelaySeconds))) refresh();
   });
   return Object.freeze({ refresh, render });
 }

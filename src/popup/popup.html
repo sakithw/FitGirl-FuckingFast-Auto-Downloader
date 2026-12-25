@@ -22,10 +22,30 @@
           <p id="automation-description">Reading your saved setting.</p>
         </div>
       </section>
-      <button id="automation-action" class="action-button" type="button" disabled>
+      <button id="automation-action" class="action-button" type="button" role="switch"
+        aria-label="Auto Download" aria-checked="false" disabled>
         <svg id="action-power" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9M6.3 5.7a9 9 0 1 0 11.4 0"></path></svg>
         <span id="action-label">Loading…</span>
+        <span class="switch" aria-hidden="true"></span>
       </button>
+      <div class="preferences">
+        <button id="auto-close" class="setting" type="button" role="switch" aria-checked="false"
+          aria-labelledby="close-label" aria-describedby="close-help" disabled>
+          <span><strong id="close-label">Auto Close Tabs</strong>
+            <small id="close-help">Automatically close the tab after the download starts.</small></span>
+          <span class="switch" aria-hidden="true"></span>
+        </button>
+        <div class="setting">
+          <span><label for="close-delay">Close Delay</label>
+            <small id="delay-help">Choose how long to wait before closing the tab.</small></span>
+          <select id="close-delay" aria-describedby="delay-help" disabled>
+            <option value="1">1 second</option>
+            <option value="2" selected>2 seconds</option>
+            <option value="3">3 seconds</option>
+            <option value="5">5 seconds</option>
+          </select>
+        </div>
+      </div>
       <div class="site-row"><span>Supported site</span><strong>FuckingFast <span class="site-check" aria-hidden="true">✓</span></strong></div>
       <p id="page-status" class="page-status" role="status" hidden></p>
       <p id="activity-state" class="activity" role="status" hidden></p>
@@ -33,6 +53,7 @@
       <p class="error" id="error" role="alert" hidden></p>
       <footer class="footer"><p id="page-instruction">Open a file link to begin</p><span id="version"></span></footer>
     </main>
+    <script src="../settings.js"></script>
     <script src="popup.js"></script>
   </body>
 </html>

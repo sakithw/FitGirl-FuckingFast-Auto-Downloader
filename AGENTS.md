@@ -4,7 +4,8 @@
 
 - Build a Chrome Manifest V3 extension with vanilla JavaScript, HTML, and CSS. Avoid build tooling unless a later phase needs it.
 - Keep responsibilities separate: `src/hosts/` for host-specific detection, `src/content/` for page interaction, `src/background/` for download monitoring and worker coordination, and `src/popup/` for the user interface.
-- Phase 3 permits one automatic click on a verified control per file page when the user has explicitly enabled Auto Download. Keep the preference OFF by default, revalidate before clicking, and never synthesize a second click or retry after an unconfirmed download.
+- Auto Download and Auto Close Tabs default to ON with a 2 second delay. Always respect saved choices. Revalidate before the single allowed click per document and never retry an unconfirmed download.
+- Only close a matching, unpinned original file document after strong download confirmation and fresh safety checks. Preserve source pages and the last tab in each window. Cancel pending closes when either setting is disabled.
 - Support FuckingFast only. Users open individual file pages themselves.
 
 ## Safety and privacy
