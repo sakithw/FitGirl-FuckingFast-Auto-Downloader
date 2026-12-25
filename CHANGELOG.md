@@ -1,8 +1,29 @@
 ﻿# Changelog
 
-## 1.0.0 — proposed release candidate (unreleased)
+## 1.1.0 — release candidate (unreleased)
 
-This entry describes the prepared candidate. No public v1.0.0 release has been created.
+### Added
+
+- Auto Close Tabs: closes a file tab after Chrome confirms its download came from that exact page.
+- Popup switch for Auto Close Tabs and a close delay of 1, 2, 3 or 5 seconds (default 2).
+- Closing countdown and cancellation messages in the popup.
+
+### Changed
+
+- Auto Download now starts on. A saved on or off choice is kept. Anyone who never used the v1.0.0 button has no saved choice, so automation turns on when they update.
+- A visible CAPTCHA, challenge or modal now stops automatic clicking on that page.
+- A manual click on the page before the automatic click now cancels it.
+
+### Packaging
+
+- ZIP entries use forward slashes so macOS and Linux tools recreate the folders.
+- Packaging fails if a file Chrome needs is missing from the ZIP.
+
+### Known limitations
+
+- Auto Close Tabs needs a full file-page referrer. Tabs stay open when Chrome omits it, as it did in local tests of downloads served from another origin. Earlier live FuckingFast downloads also lacked referrers. Closing tabs on the real site is **NOT TESTED**.
+
+## 1.0.0 — 2026-10-30
 
 ### Features
 

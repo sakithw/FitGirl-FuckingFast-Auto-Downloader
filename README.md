@@ -15,7 +15,9 @@ Watch the video for a step-by-step installation and usage guide.
 - Makes at most one automatic click per page load.
 - Shows download status when Chrome provides enough information.
 - Lets you turn automation on or off from a simple popup.
-- The development build can close a file tab after Chrome confirms its download. The published v1.0.0 ZIP has download automation only.
+- From v1.1.0, can close a file tab after Chrome confirms its download. See the limits under [Auto Close Tabs](#auto-close-tabs).
+
+![Extension popup with Auto Download and Auto Close Tabs switched on](docs/popup-v1.1.0.png)
 
 ## Installation Guide
 
@@ -31,19 +33,33 @@ Use Google Chrome on a computer. These ZIP extraction steps are for Windows.
 8. Select the extracted folder that contains `manifest.json`.
 9. Find the extension in the list and make sure its switch is on.
 
+### Updating from an older version
+
+1. Extract the new ZIP and copy its files over the ones in your existing extension folder.
+2. In `chrome://extensions`, click the reload icon on the extension's card.
+3. Refresh any FuckingFast pages that are already open.
+
+Chrome treats a different folder as a separate extension. If you load the new version from a new folder, remove the old one first. Otherwise both can click the same page. A new folder also starts with default settings.
+
 ## How to Use
 
 1. Open a file page on `https://fuckingfast.co`.
 2. Make sure the extension is enabled in `chrome://extensions`.
-3. Click Chrome’s **Extensions** puzzle-piece icon and open **FitGirl-FuckingFast Auto Downloader**. In v1.0.0, select **Enable Auto Download**. If you just turned it on, refresh the file page.
+3. Click Chrome’s **Extensions** puzzle-piece icon and open **FitGirl-FuckingFast Auto Downloader**. Check that it says **Automation Enabled**. From v1.1.0, Auto Download starts **on**. In v1.0.0, select **Enable Auto Download** first. If you just turned it on, refresh the file page.
 4. The extension looks for a supported **DOWNLOAD** button and clicks it once if it finds one.
 5. Open **Downloads** from Chrome’s menu or visit `chrome://downloads` to check whether the download started.
 
 Open each file link yourself in a separate tab. The tabs work independently.
 
-**Development build for v1.1.0** — Auto Download and Auto Close Tabs both start **on**. The default close delay is **2 seconds**. Saved choices are respected on upgrades. Use the popup to turn either switch off or pick 1, 2, 3 or 5 seconds for future confirmations. Turning either switch off cancels pending closes.
+To stop automatic clicking, open the popup and select **Disable Auto Download**. Your choice is saved.
 
-Tabs stay open if Chrome omits the file-page referrer, ownership is unclear, the page changes, or the download needs attention. Check Chrome’s Downloads before trying again. Pinned tabs and the last tab in a window stay open.
+### Auto Close Tabs
+
+This feature needs v1.1.0 or later. Auto Close Tabs starts **on** and waits **2 seconds** after Chrome confirms the download. Use the popup to turn it off or pick 1, 2, 3 or 5 seconds. Turning off either switch cancels pending closes.
+
+A tab closes only when Chrome reports that the download came from that exact file page. Chrome may leave this out, especially when the file is served from another address. The tab then stays open even though the download works, and you can close it yourself.
+
+Tabs also stay open if you click on the page, the page changes, or the download needs attention. Pinned tabs and the last tab in a window always stay open.
 
 ## Important Notes
 
@@ -58,13 +74,15 @@ Tabs stay open if Chrome omits the file-page referrer, ownership is unclear, the
 
 **Download not starting?** Check that you’re on a supported file page and look for errors in the popup. Check Chrome’s **Downloads** before clicking the site’s button manually. A download can start even if the popup says it’s unconfirmed.
 
+**Tab not closing?** This is expected when Chrome doesn’t report which page started the download. Check Chrome’s **Downloads**, then close the tab yourself.
+
 **Still not working?** Open a GitHub issue using the link below. Include your Chrome version and the error message. Leave out private URLs, cookies, and download tokens.
 
 ## Privacy
 
-- **Storage** saves your automation setting and temporary page and download status in Chrome.
+- **Storage** saves your settings in Chrome. It also keeps temporary page and download status, with page addresses and filenames stored only as hashes. Chrome clears the temporary status when it closes.
 - **Downloads** lets the extension check download details to see whether a download started. It does not read downloaded files.
-- **Alarms** lets the extension stop waiting when it can’t confirm a download.
+- **Alarms** lets the extension stop waiting when it can’t confirm a download, and clean up pending tab closes.
 
 The extension can read and interact with supported FuckingFast pages. Settings and status stay in Chrome. The extension has no analytics.
 

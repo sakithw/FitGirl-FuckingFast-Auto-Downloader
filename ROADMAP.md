@@ -62,11 +62,15 @@
 
 ## Phase 6 — Testing and release
 
-- Test against fixtures and inspected live pages, including countdowns, dynamic buttons, ads, duplicate events, errors, and disabled state.
-- Review permissions, privacy behavior, and Chrome extension loading before packaging.
+- [x] Publish v1.0.0 on GitHub (2026-10-30).
+- [x] Test against fixtures, including dynamic buttons, ads, duplicate events, errors, and disabled state.
+- [x] Review permissions, privacy behavior, and packaging.
+- [ ] Test inspected live pages, including countdown and error states. **NOT TESTED.**
 
 ## v1.1.0 development
 
 - [x] Round 01 — default both switches to ON, preserve explicit OFF choices, and default to a 2 second close delay.
 - [x] Guard each close with document, download, safety, window and preference checks. Verify with local fixtures.
-- [ ] Round 02 — test unpacked Chrome and Brave, including actual referrer availability, concurrent tabs, worker restarts, warnings and cancellation. Review release readiness before updating the version, changelog, release notes and package.
+- [x] Round 02 — load the extracted v1.1.0 ZIP in headless Chrome 159 and Brave with local mock pages. Clicks, downloads, settings, browser restart and groups of 3, 5 and 10 tabs passed. Update the version, changelog, release notes and package.
+- [ ] Check on real FuckingFast pages whether Chrome supplies the referrer that Auto Close Tabs needs. Local downloads from another origin had none under the default referrer policy, so their tabs stayed open. **NOT TESTED.**
+- [ ] Load the extracted ZIP through the `chrome://extensions` page by hand. **NOT TESTED.**

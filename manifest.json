@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "FitGirl-FuckingFast Auto Downloader",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Optional single-click assistance for verified FuckingFast file pages.",
   "permissions": ["storage", "downloads", "alarms"],
   "background": {
