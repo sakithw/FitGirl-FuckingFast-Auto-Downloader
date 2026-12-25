@@ -509,6 +509,7 @@ await test("a timed-out tab does not block a later independent claim", async () 
 
 await runDetectionTests({ test, assert, fixture });
 await runControllerTests({ test, assert });
+await runCloseTests({ test, assert, fixture });
 let executed = 0;
 for (const { name, run } of cases) {
   let timer;
@@ -526,3 +527,4 @@ const result = { registered: cases.length, executed, passed, failed: failures.le
 document.getElementById("results").textContent = JSON.stringify(result);
 import { runDetectionTests } from "./detection-tests.js";
 import { runControllerTests } from "./controller-tests.js";
+import { runCloseTests } from "./close-tests.js";

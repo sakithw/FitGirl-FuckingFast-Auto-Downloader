@@ -8,12 +8,17 @@ const root = resolve(import.meta.dirname, "..");
 const version = JSON.parse(readFileSync(join(root, "manifest.json"), "utf8")).version;
 if (version !== "1.0.0") throw new Error(`Expected manifest version 1.0.0, found ${version}`);
 const files = [
-  "manifest.json", "src/background/controller.js", "src/background/service-worker.js",
+  "manifest.json", "src/settings.js", "src/background/auto-close.js",
+  "src/background/controller.js", "src/background/service-worker.js",
   "src/content/auto-click.js", "src/content/index.js", "src/content/observer.js",
   "src/hosts/fuckingfast.js", "src/popup/popup.css", "src/popup/popup.html", "src/popup/popup.js",
   "assets/icons/icon-16.png", "assets/icons/icon-32.png", "assets/icons/icon-48.png", "assets/icons/icon-128.png"
 ];
 for (const file of files) if (!existsSync(join(root, file)) || !statSync(join(root, file)).isFile()) throw new Error(`Missing runtime file: ${file}`);
+if (process.argv.includes("--check")) {
+  console.log(`Validated ${files.length} runtime files without creating a ZIP.`);
+  process.exit(0);
+}
 const outDir = join(root, "dist");
 mkdirSync(outDir, { recursive: true });
 const staging = mkdtempSync(join(tmpdir(), "ffad-release-"));

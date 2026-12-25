@@ -66,6 +66,15 @@ function isVisible(element) {
   return true;
 }
 
+// A challenge or modal requires attention. These are vetoes, never click targets.
+function needsAttention(root) {
+  return Array.from(root.querySelectorAll(
+    'dialog[open], [aria-modal="true"], [role="alertdialog"], input[type="password"], ' +
+    '[class*="captcha" i], [id*="captcha" i], [class*="turnstile" i], ' +
+    'iframe[src*="captcha" i], iframe[src*="challenges.cloudflare.com" i], iframe[title*="challenge" i]'
+  )).some(isVisible);
+}
+
 function validateControl(element, page) {
   if (element.tagName !== "A") return "wrong-element-type";
   if (!REQUIRED_CLASSES.every((name) => element.classList.contains(name))) return "wrong-attributes";
@@ -95,6 +104,9 @@ function detectDownloadControl(root, pageUrl) {
     return { status: "unsupported-page", count: 0, invalidCount: 0, reason: null, element: null };
   }
 
+  if (needsAttention(root)) {
+    return { status: "invalid", count: 0, invalidCount: 1, reason: "needs-attention", element: null };
+  }
   const controls = Array.from(root.querySelectorAll("[hx-post]"));
   const valid = [];
   const invalid = [];
